@@ -9395,11 +9395,6 @@ function leerCeroVentasPorCanal() {
       hojaPlantilla
     );
 
-  const datosVentas =
-    convertirFilas(
-      hojaVentas
-    );
-
 
    // ================================================
   // DETECCIÓN AUTOMÁTICA DE FECHA DE VENTA
