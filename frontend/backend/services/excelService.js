@@ -6034,7 +6034,7 @@ function leerComparativaRecuperacionMesAnterior(
 
 
            for (
-        let indice = 1;
+        let indice = 0;
         indice < datos.length;
         indice++
       ) {
@@ -6043,13 +6043,15 @@ function leerComparativaRecuperacionMesAnterior(
           datos[indice];
 
 
-        if (
-          norm          normalizarNombre(
+               if (
+          normalizarNombre(
             fila.supervisor
           ) !== supervisor
+        ) {
 
           continue;
 
+        
         }
 
 
@@ -6154,7 +6156,7 @@ const contarCanales =
 
 
     for (
-      let indice = 1;
+      let indice = 0;
       indice < datos.length;
       indice++
     ) {
@@ -6165,9 +6167,8 @@ const contarCanales =
 
       const fecha =
         convertirFecha(
-          fila[
-            COLUMNA_FECHA
-          ]
+          fila.fechaRx
+          
         );
 
 
@@ -6185,9 +6186,7 @@ const contarCanales =
 
       let canal =
         limpiarTexto(
-          fila[
-            COLUMNA_CANAL
-          ]
+          fila.canal
         );
 
 
