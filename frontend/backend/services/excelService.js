@@ -5369,7 +5369,8 @@ function leerComparativaRecuperacionMesAnteriorLegacy(
 // ==================================================
 
 function leerComparativaRecuperacionMesAnterior(
-  supervisorSolicitado
+  supervisorSolicitado,
+  porCanal = false
 ) {
 
   const workbook =
@@ -5467,11 +5468,12 @@ function leerComparativaRecuperacionMesAnterior(
   // RECUPERACIONES DEL MES ACTUAL
   // ================================================
 
-  const datosActual =
+    const datosActual =
     leerAcumulado(
       hojaActual,
       "BD ACUMULADO RX MES",
-      camposRx
+      camposRx,
+      ["idVendedor"]
     );
 
 
@@ -5483,7 +5485,8 @@ function leerComparativaRecuperacionMesAnterior(
     leerAcumulado(
       hojaAnterior,
       "BD RX MES ANTERIOR",
-      camposRx
+      camposRx,
+      ["idVendedor"]
     );
 
 
@@ -5704,6 +5707,44 @@ function leerComparativaRecuperacionMesAnterior(
   }
 
 
+
+    // ================================================
+  // IDENTIFICAR INTEGRANTES ACTUALES POR ID
+  // ================================================
+
+  const equipoPorId = new Map();
+
+  if (porCanal) {
+
+    for (const r of datosProductividad) {
+
+      const id =
+        limpiarTexto(r[3]);
+
+      const nombre =
+        limpiarTexto(r[5]);
+
+      if (
+        normalizarNombre(r[0]) === supervisor &&
+        id &&
+        id !== "0" &&
+        !esValorInvalido(nombre) &&
+        !esVacante(nombre)
+      ) {
+
+        equipoPorId.set(
+          id,
+          nombre
+        );
+
+      }
+
+    }
+
+  }
+
+  
+
   // ================================================
   // CONTAR RX POR DÍA Y POR INTEGRANTE
   // ================================================
@@ -5733,7 +5774,22 @@ function leerComparativaRecuperacionMesAnterior(
           datos[indice];
 
 
-               if (
+                      // ==========================================
+        // FILTRAR POR CANAL O POR SUPERVISOR
+        // ==========================================
+
+        if (porCanal) {
+
+          if (
+            limpiarTexto(fila.canal) !==
+            "RECUPERADOR"
+          ) {
+
+            continue;
+
+          }
+
+        } else if (
           normalizarNombre(
             fila.supervisor
           ) !== supervisor
@@ -5741,7 +5797,6 @@ function leerComparativaRecuperacionMesAnterior(
 
           continue;
 
-        
         }
 
 
@@ -5776,10 +5831,32 @@ function leerComparativaRecuperacionMesAnterior(
         );
 
 
-                const nombre =
+                     // ==========================================
+        // IDENTIFICAR AL RECUPERADOR
+        // ==========================================
+
+        const id =
           limpiarTexto(
-            fila.promotor
+            fila.idVendedor
           );
+
+        const nombre =
+          porCanal &&
+          id &&
+          id !== "0"
+
+            ? equipoPorId.get(id)
+
+            : limpiarTexto(
+                fila.promotor
+              );
+
+
+        if (!nombre) {
+
+          continue;
+
+        }
 
 
         const clave =
@@ -6169,7 +6246,8 @@ const comparativaCanales =
       );
 
 
-    if (
+     if (
+      !esVacante(nombre) &&
       clave &&
       clave !== "0" &&
       clave !== "PROMOTOR" &&
