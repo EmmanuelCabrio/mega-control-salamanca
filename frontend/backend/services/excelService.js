@@ -9401,66 +9401,39 @@ function leerCeroVentasPorCanal() {
     );
 
 
+   // ================================================
+  // DETECCIÓN AUTOMÁTICA DE FECHA DE VENTA
   // ================================================
-  // ÚLTIMA FECHA CARGADA EN LA BASE DE VENTAS
-  // AD = FECHA VENTA, ÍNDICE 29
-  // ================================================
 
-  const serialFechaCorte =
-    datosVentas
-      .slice(1)
-      .reduce(
-        (
-          fechaMayor,
-          fila
-        ) => {
-
-          const fecha =
-            Number(
-              fila[29]
-            );
-
-
-          return (
-            Number.isFinite(fecha) &&
-            fecha > fechaMayor
-          )
-            ? fecha
-            : fechaMayor;
-
-        },
-        0
-      );
-
-
-  const fechaExcel =
-    XLSX.SSF.parse_date_code(
-      serialFechaCorte
+  const datosVentas =
+    leerAcumulado(
+      hojaVentas,
+      "BD ACUMULADO VENTA MES",
+      ["fecha"]
     );
 
 
-  if (!fechaExcel) {
+  // ================================================
+  // ÚLTIMA FECHA DISPONIBLE
+  // ================================================
 
-    throw new Error(
-      "No se encontró una fecha de corte en BD ACUMULADO VENTA MES"
-    );
+  let serialFechaCorte = 0;
+
+  for (const fila of datosVentas) {
+
+    const fecha =
+      Number(fila.fecha);
+
+    if (
+      Number.isFinite(fecha) &&
+      fecha > serialFechaCorte
+    ) {
+
+      serialFechaCorte = fecha;
+
+    }
 
   }
-
-
-  const fechaCorte = {
-
-    anio:
-      fechaExcel.y,
-
-    mes:
-      fechaExcel.m,
-
-    dia:
-      fechaExcel.d,
-
-  };
-
 
   // ================================================
   // VENTAS DIARIAS POR PROMOTOR
