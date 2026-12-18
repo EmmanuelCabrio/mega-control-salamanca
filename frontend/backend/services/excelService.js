@@ -4421,35 +4421,48 @@ function leerResultadoMismoDiaSemanaAnterior(
   registros = []
 ) {
 
-  const filasActuales =
-    XLSX.utils.sheet_to_json(
+   // ================================================
+  // DETECCIÓN AUTOMÁTICA DE COLUMNAS
+  // ================================================
+
+  const campos = [
+    "negocio",
+    "promotor",
+    "fecha",
+  ];
+
+
+  // ================================================
+  // UNIR VENTAS DE AMBOS MESES
+  // ================================================
+
+  const filas = [
+
+    ...leerAcumulado(
       hojaMesActual,
-      {
-        header: 1,
-        defval: "",
-      }
-    );
+      "BD ACUMULADO VENTA MES",
+      campos,
+      ["supervisor"]
+    ),
 
-
-  const filasAnteriores =
-    XLSX.utils.sheet_to_json(
+    ...leerAcumulado(
       hojaMesAnterior,
-      {
-        header: 1,
-        defval: "",
-      }
-    );
+      "ACUMULADO VENTA MES ANTERIOR",
+      campos,
+      ["supervisor"]
+    ),
+
+  ];
 
 
-  // ==================================================
-  // COLUMNAS DE LA BASE
-  // ==================================================
+  // ================================================
+  // IDENTIFICADORES DE COLUMNAS
+  // ================================================
 
-  const COLUMNA_NEGOCIO = 13;    // N
-  const COLUMNA_PROMOTOR = 26;   // AA
-  const COLUMNA_FECHA = 29;      // AD
-  const COLUMNA_SUPERVISOR = 32; // AG
-
+  const COLUMNA_NEGOCIO = "negocio";
+  const COLUMNA_PROMOTOR = "promotor";
+  const COLUMNA_FECHA = "fecha";
+  const COLUMNA_SUPERVISOR = "supervisor";
 
   // ==================================================
   // CONVERTIR FECHAS
@@ -4738,13 +4751,7 @@ function leerResultadoMismoDiaSemanaAnterior(
   //
   // ==================================================
 
-  const filas = [
 
-    ...filasActuales.slice(1),
-
-    ...filasAnteriores.slice(1),
-
-  ];
 
 
   const mapaSupervisores =
