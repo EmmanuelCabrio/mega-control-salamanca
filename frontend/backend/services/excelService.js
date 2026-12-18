@@ -4084,37 +4084,30 @@ function leerComparativaMesAnterior(
   hojaMesAnterior
 ) {
 
+   // ================================================
+  // DETECCIÓN AUTOMÁTICA DE COLUMNAS DE VENTAS
+  // ================================================
+
   const datosActual =
-    XLSX.utils.sheet_to_json(
+    leerAcumulado(
       hojaMesActual,
-      {
-        header: 1,
-        defval: "",
-      }
+      "BD ACUMULADO VENTA MES",
+      [
+        "fecha",
+      ]
     );
 
 
   const datosAnterior =
-    XLSX.utils.sheet_to_json(
+    leerAcumulado(
       hojaMesAnterior,
-      {
-        header: 1,
-        defval: "",
-      }
+      "ACUMULADO VENTA MES ANTERIOR",
+      [
+        "fecha",
+        "negocio",
+        "promotor",
+      ]
     );
-
-
-  // ==================================================
-  // COLUMNAS
-  // ==================================================
-
-  const COLUMNA_NEGOCIO = 13;   // N
-
-  const COLUMNA_PROMOTOR = 26;  // AA
-
-  const COLUMNA_FECHA = 29;     // AD
-
-
   // ==================================================
   // CONVERTIR FECHA DE EXCEL
   // ==================================================
@@ -4276,165 +4269,76 @@ function leerComparativaMesAnterior(
   }
 
 
-  // ==================================================
-  // OBTENER ÚLTIMO DÍA REAL DE LA BASE ACTUAL
-  // ==================================================
+   // ================================================
+  // OBTENER FECHA DE CORTE REAL
+  // ================================================
 
-  let fechaCorteActual =
-    null;
+  const mapa = new Map();
 
+  let fechaCorte = null;
 
-  for (
-    let i = 1;
-    i < datosActual.length;
-    i++
-  ) {
-
-    const fila =
-      datosActual[i];
+  const valor = (f) =>
+    f.anio * 10000 +
+    f.mes * 100 +
+    f.dia;
 
 
-    const fecha =
+  for (const fila of datosActual) {
+
+    const f =
       convertirFechaExcel(
-        fila[
-          COLUMNA_FECHA
-        ]
+        fila.fecha
       );
 
-
     if (
-      !fecha
+      f &&
+      (
+        !fechaCorte ||
+        valor(f) > valor(fechaCorte)
+      )
     ) {
 
-      continue;
-
-    }
-
-
-    const valorFecha =
-      (
-        fecha.anio *
-        10000
-      ) +
-      (
-        fecha.mes *
-        100
-      ) +
-      fecha.dia;
-
-
-    const valorCorte =
-      fechaCorteActual
-        ? (
-            fechaCorteActual.anio *
-            10000
-          ) +
-          (
-            fechaCorteActual.mes *
-            100
-          ) +
-          fechaCorteActual.dia
-        : 0;
-
-
-    if (
-      valorFecha >
-      valorCorte
-    ) {
-
-      fechaCorteActual =
-        fecha;
+      fechaCorte = f;
 
     }
 
   }
 
 
-  // ==================================================
-  // SI NO HAY FECHA ACTUAL
-  // ==================================================
-
-  if (
-    !fechaCorteActual
-  ) {
-
-    console.log(
-      "⚠️ No se encontró fecha de corte para comparativa"
-    );
-
+  if (!fechaCorte) {
 
     return {
-      mapa:
-        new Map(),
-
-      fechaCorte:
-        null,
+      mapa,
+      fechaCorte,
     };
 
   }
 
 
-  // ==================================================
-  // CALCULAR MES ANTERIOR
-  // ==================================================
+  // ================================================
+  // DETERMINAR MES Y AÑO ANTERIOR
+  // ================================================
 
-  let anioAnterior =
-    fechaCorteActual.anio;
+  const mes =
+    fechaCorte.mes === 1
+      ? 12
+      : fechaCorte.mes - 1;
 
-
-  let mesAnterior =
-    fechaCorteActual.mes - 1;
-
-
-  if (
-    mesAnterior === 0
-  ) {
-
-    mesAnterior =
-      12;
-
-    anioAnterior--;
-
-  }
+  const anio =
+    fechaCorte.anio -
+    (mes === 12 ? 1 : 0);
 
 
-  const diaCorte =
-    fechaCorteActual.dia;
-
-
-  // ==================================================
+  // ================================================
   // CONTAR VENTAS DEL MES ANTERIOR
-  // HASTA EL MISMO DÍA
-  // ==================================================
+  // ================================================
 
-  const mapa =
-    new Map();
+  for (const fila of datosAnterior) {
 
-
-  for (
-    let i = 1;
-    i < datosAnterior.length;
-    i++
-  ) {
-
-    const fila =
-      datosAnterior[i];
-
-
-    // ================================================
-    // SOLO VENTA DE INTERNET
-    // ================================================
-
-    const negocio =
-      limpiarTexto(
-        fila[
-          COLUMNA_NEGOCIO
-        ]
-      );
-
+    // Únicamente ventas de Internet.
 
     if (
-      negocio !==
+      limpiarTexto(fila.negocio) !==
       "INTERNET"
     ) {
 
@@ -4443,25 +4347,36 @@ function leerComparativaMesAnterior(
     }
 
 
-    // ================================================
-    // PROMOTOR
-    // ================================================
+    // Validar fecha.
+
+    const f =
+      convertirFechaExcel(
+        fila.fecha
+      );
+
+    if (
+      !f ||
+      f.anio !== anio ||
+      f.mes !== mes ||
+      f.dia > fechaCorte.dia
+    ) {
+
+      continue;
+
+    }
+
+
+    // Identificar promotor.
 
     const nombre =
       limpiarTexto(
-        fila[
-          COLUMNA_PROMOTOR
-        ]
+        fila.promotor
       );
 
-
     if (
-      esValorInvalido(
-        nombre
-      ) ||
+      esValorInvalido(nombre) ||
       nombre === "0" ||
-      nombre ===
-        "NOMBRE VENDEDOR"
+      nombre === "NOMBRE VENDEDOR"
     ) {
 
       continue;
@@ -4469,117 +4384,28 @@ function leerComparativaMesAnterior(
     }
 
 
-    // ================================================
-    // FECHA
-    // ================================================
-
-    const fecha =
-      convertirFechaExcel(
-        fila[
-          COLUMNA_FECHA
-        ]
-      );
-
-
-    if (
-      !fecha
-    ) {
-
-      continue;
-
-    }
-
-
-    // ================================================
-    // SOLO MES ANTERIOR
-    // ================================================
-
-    if (
-      fecha.anio !==
-        anioAnterior ||
-      fecha.mes !==
-        mesAnterior
-    ) {
-
-      continue;
-
-    }
-
-
-    // ================================================
-    // MISMO DÍA DE CORTE
-    // ================================================
-
-    if (
-      fecha.dia >
-      diaCorte
-    ) {
-
-      continue;
-
-    }
-
-
-    // ================================================
-    // ACUMULAR POR PROMOTOR
-    // ================================================
+    // Acumular ventas por promotor.
 
     const clave =
       normalizarNombre(
         nombre
       );
 
-
     mapa.set(
       clave,
-      (
-        mapa.get(
-          clave
-        ) ?? 0
-      ) + 1
+      (mapa.get(clave) ?? 0) + 1
     );
 
   }
 
 
-
-  // ==================================================
-  // LOG
-  // ==================================================
-
-  console.log(
-    "=========================================="
-  );
-
-  console.log(
-    "📊 COMPARATIVA VS MES ANTERIOR"
-  );
-
-  console.log(
-    `📅 Corte actual: ${fechaCorteActual.dia}/${fechaCorteActual.mes}/${fechaCorteActual.anio}`
-  );
-
-  console.log(
-    `📅 Comparando contra: ${diaCorte}/${mesAnterior}/${anioAnterior}`
-  );
-
-  console.log(
-    "👥 Promotores encontrados:",
-    mapa.size
-  );
-
-  console.log(
-    "=========================================="
-  );
-
+  // ================================================
+  // DEVOLVER RESULTADO
+  // ================================================
 
   return {
-
     mapa,
-
-    fechaCorte:
-      fechaCorteActual,
-
+    fechaCorte,
   };
 
 }
