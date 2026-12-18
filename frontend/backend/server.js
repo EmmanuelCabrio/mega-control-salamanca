@@ -4919,9 +4919,10 @@ app.get(
       if (!supervisorRecuperacion) return;
 
 
-      const comparativa =
+            const comparativa =
         leerComparativaRecuperacionMesAnterior(
-          supervisorRecuperacion
+          supervisorRecuperacion,
+          true
         );
 
 
