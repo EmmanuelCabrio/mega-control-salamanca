@@ -6,6 +6,16 @@ const XLSX = require("xlsx");
 
 const nombres = {
 
+  // ================================================
+  // IDENTIFICADOR DEL VENDEDOR
+  // ================================================
+
+  idVendedor: [
+    "NUMERO DE VENDEDOR",
+    "NUMERO VENDEDOR",
+    "ID VENDEDOR",
+  ],
+
   negocio: [
     "NEGOCIO",
     "SERVICIO",
