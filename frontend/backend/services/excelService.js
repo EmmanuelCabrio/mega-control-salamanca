@@ -1,4 +1,9 @@
 const XLSX = require("xlsx");
+
+const {
+  leerAcumulado,
+} = require("./columnasAcumulados");
+
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -5756,29 +5761,50 @@ function leerComparativaRecuperacionMesAnterior(
       );
 
 
+  // ================================================
+  // DETECCIÓN AUTOMÁTICA DE COLUMNAS RX
+  // ================================================
+
+  const camposRx = [
+    "fechaRx",
+    "supervisor",
+    "promotor",
+    "canal",
+  ];
+
+
+  // ================================================
+  // RECUPERACIONES DEL MES ACTUAL
+  // ================================================
+
   const datosActual =
-    convertirFilas(
-      hojaActual
+    leerAcumulado(
+      hojaActual,
+      "BD ACUMULADO RX MES",
+      camposRx
     );
 
+
+  // ================================================
+  // RECUPERACIONES DEL MES ANTERIOR
+  // ================================================
 
   const datosAnterior =
-    convertirFilas(
-      hojaAnterior
+    leerAcumulado(
+      hojaAnterior,
+      "BD RX MES ANTERIOR",
+      camposRx
     );
 
+
+  // ================================================
+  // PRODUCTIVIDAD
+  // ================================================
 
   const datosProductividad =
     convertirFilas(
       hojaProductividad
     );
-
-
- const COLUMNA_CANAL = 9;       // J
- const COLUMNA_PROMOTOR = 14;   // O
- const COLUMNA_FECHA = 16;      // Q
- const COLUMNA_SUPERVISOR = 19; // T
-
 
   const convertirFecha =
     (valor) => {
@@ -5929,17 +5955,15 @@ function leerComparativaRecuperacionMesAnterior(
     null;
 
 
-  for (
-    let indice = 1;
+   for (
+    let indice = 0;
     indice < datosActual.length;
     indice++
   ) {
 
     const fecha =
       convertirFecha(
-        datosActual[indice][
-          COLUMNA_FECHA
-        ]
+        datosActual[indice].fechaRx
       );
 
 
@@ -6009,7 +6033,7 @@ function leerComparativaRecuperacionMesAnterior(
         new Map();
 
 
-      for (
+           for (
         let indice = 1;
         indice < datos.length;
         indice++
@@ -6020,23 +6044,18 @@ function leerComparativaRecuperacionMesAnterior(
 
 
         if (
-          normalizarNombre(
-            fila[
-              COLUMNA_SUPERVISOR
-            ]
+          norm          normalizarNombre(
+            fila.supervisor
           ) !== supervisor
-        ) {
 
           continue;
 
         }
 
 
-        const fecha =
+                const fecha =
           convertirFecha(
-            fila[
-              COLUMNA_FECHA
-            ]
+            fila.fechaRx
           );
 
 
@@ -6065,11 +6084,9 @@ function leerComparativaRecuperacionMesAnterior(
         );
 
 
-        const nombre =
+                const nombre =
           limpiarTexto(
-            fila[
-              COLUMNA_PROMOTOR
-            ]
+            fila.promotor
           );
 
 
