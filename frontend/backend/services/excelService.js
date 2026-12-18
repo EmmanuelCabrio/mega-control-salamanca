@@ -10197,9 +10197,15 @@ async function leerDetalleEquipoDiario(
     );
 
 
-  const filasRecuperaciones =
-    convertirFilas(
-      hojaRecuperaciones
+    const filasRecuperaciones =
+    leerAcumulado(
+      hojaRecuperaciones,
+      "BD ACUMULADO RX MES",
+      [
+        "fechaRx",
+        "promotor",
+        "supervisor",
+      ]
     );
 
 
@@ -10353,65 +10359,36 @@ async function leerDetalleEquipoDiario(
       return null;
 
     };
+  let fechaCorte = null;
+
+  const valorFecha = (fecha) =>
+    fecha.anio * 10000 +
+    fecha.mes * 100 +
+    fecha.dia;
 
 
-  // ================================================
-  // FECHA DE CORTE DE LAS RECUPERACIONES
-  // ================================================
-
-  const COLUMNA_RX_FECHA = 16;       // Q
-  const COLUMNA_RX_PROMOTOR = 14;    // O
-  const COLUMNA_RX_SUPERVISOR = 19;  // T
-
-
-  let fechaCorte =
-    null;
-
-
-  const convertirValorFecha =
-    (fecha) =>
-      fecha.anio * 10000 +
-      fecha.mes * 100 +
-      fecha.dia;
-
-
-  for (
-    let indice = 1;
-    indice < filasRecuperaciones.length;
-    indice++
-  ) {
+  for (const fila of filasRecuperaciones) {
 
     const fecha =
       convertirFecha(
-        filasRecuperaciones[
-          indice
-        ][
-          COLUMNA_RX_FECHA
-        ]
+        fila.fechaRx
       );
-
 
     if (
       fecha &&
       (
         !fechaCorte ||
-        convertirValorFecha(
-          fecha
-        ) >
-        convertirValorFecha(
-          fechaCorte
-        )
+        valorFecha(fecha) >
+        valorFecha(fechaCorte)
       )
     ) {
 
-      fechaCorte =
-        fecha;
+      fechaCorte = fecha;
 
     }
 
-  }
-
-
+  } 
+  
   const fechaActual =
     new Date();
 
@@ -10535,25 +10512,16 @@ async function leerDetalleEquipoDiario(
     new Map();
 
 
-  for (
-    let indice = 1;
-    indice < filasRecuperaciones.length;
-    indice++
-  ) {
+   for (const fila of filasRecuperaciones) {
 
-    const fila =
-      filasRecuperaciones[
-        indice
-      ];
-
+    // ============================================
+    // VALIDAR SUPERVISOR
+    // ============================================
 
     const supervisorFila =
       normalizarNombre(
-        fila[
-          COLUMNA_RX_SUPERVISOR
-        ]
+        fila.supervisor
       );
-
 
     if (
       supervisorFila !==
@@ -10565,20 +10533,19 @@ async function leerDetalleEquipoDiario(
     }
 
 
+    // ============================================
+    // VALIDAR FECHA
+    // ============================================
+
     const fecha =
       convertirFecha(
-        fila[
-          COLUMNA_RX_FECHA
-        ]
+        fila.fechaRx
       );
-
 
     if (
       !fecha ||
-      fecha.anio !==
-        anioConsulta ||
-      fecha.mes !==
-        mesConsulta ||
+      fecha.anio !== anioConsulta ||
+      fecha.mes !== mesConsulta ||
       fecha.dia < 1 ||
       fecha.dia > 31
     ) {
@@ -10588,26 +10555,24 @@ async function leerDetalleEquipoDiario(
     }
 
 
-    const nombrePromotor =
+    // ============================================
+    // IDENTIFICAR PROMOTOR
+    // ============================================
+
+    const nombre =
       limpiarTexto(
-        fila[
-          COLUMNA_RX_PROMOTOR
-        ]
+        fila.promotor
       );
 
-
-    const clavePromotor =
+    const clave =
       normalizarNombre(
-        nombrePromotor
+        nombre
       );
-
 
     if (
-      !clavePromotor ||
-      clavePromotor === "0" ||
-      esVacante(
-        nombrePromotor
-      )
+      !clave ||
+      clave === "0" ||
+      esVacante(nombre)
     ) {
 
       continue;
@@ -10615,37 +10580,33 @@ async function leerDetalleEquipoDiario(
     }
 
 
+    // ============================================
+    // CREAR REGISTRO DE RECUPERACIONES
+    // ============================================
+
     if (
       !recuperacionesPorPromotor.has(
-        clavePromotor
+        clave
       )
     ) {
 
       recuperacionesPorPromotor.set(
-        clavePromotor,
-        Array(
-          31
-        ).fill(
-          0
-        )
+        clave,
+        Array(31).fill(0)
       );
 
     }
 
 
-    const dias =
-      recuperacionesPorPromotor.get(
-        clavePromotor
-      );
+    // ============================================
+    // ACUMULAR RECUPERACIONES POR DÍA
+    // ============================================
 
-
-    dias[
-      fecha.dia - 1
-    ] += 1;
+    recuperacionesPorPromotor.get(
+      clave
+    )[fecha.dia - 1]++;
 
   }
-
-
   // ================================================
   // PRODUCTIVIDADES
   // ================================================
