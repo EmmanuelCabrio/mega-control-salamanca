@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useState
 } from "react";
@@ -9,208 +8,399 @@ import {
 } from "../services/authService";
 
 
-function ComparativaRecuperacionMesAnterior() {
+// ==================================================
+// FUNCIONES DE FORMATO
+// ==================================================
+
+const numero = (n) =>
+  Number(n).toLocaleString("es-MX");
+
+
+const signo = (n) =>
+  (n > 0 ? "+" : "") + numero(n);
+
+
+const clase = (n) =>
+  n > 0
+    ? "comparativa-rx-positivo"
+    : n < 0
+      ? "comparativa-rx-negativo"
+      : "comparativa-rx-neutral";
+
+
+// ==================================================
+// CALCULAR VARIACIÓN PORCENTUAL
+// ==================================================
+
+function porcentaje(a, b) {
+
+  if (!b) {
+    return a ? "Nuevo" : "—";
+  }
+
+  const p = 100 * (a - b) / b;
+
+  return (
+    (p > 0 ? "+" : "") +
+    p.toFixed(1) +
+    "%"
+  );
+
+}
+
+
+// ==================================================
+// FILA REUTILIZABLE PARA COMPARATIVAS
+// ==================================================
+
+function Fila({
+  nombre,
+  actual,
+  anterior,
+  total = false
+}) {
+
+  const d = actual - anterior;
+
+  const Celda = total ? "th" : "td";
+
+  return (
+
+    <tr>
+
+      <Celda>
+        {nombre}
+      </Celda>
+
+      <Celda>
+        {numero(actual)}
+      </Celda>
+
+      <Celda>
+        {numero(anterior)}
+      </Celda>
+
+      <Celda
+        className={
+          total ? "" : clase(d)
+        }
+      >
+        {signo(d)}
+      </Celda>
+
+      <Celda
+        className={
+          total ? "" : clase(d)
+        }
+      >
+        {porcentaje(actual, anterior)}
+      </Celda>
+
+    </tr>
+
+  );
+
+}
+
+
+// ==================================================
+// COMPONENTE PRINCIPAL
+// ==================================================
+
+export default function ComparativaRecuperacionMesAnterior() {
 
   const [datos, setDatos] =
     useState(null);
 
-  const [cargando, setCargando] =
-    useState(true);
-
   const [error, setError] =
     useState("");
 
-
-  const cargarComparativa =
-    useCallback(
-      async () => {
-
-        setCargando(true);
-        setError("");
-
-        try {
-
-          const respuesta =
-            await fetchProtegido(
-              "/api/recuperacion/comparativa-mes-anterior"
-            );
+  const [intento, setIntento] =
+    useState(0);
 
 
-          const resultado =
-            await respuesta.json();
+  // ================================================
+  // CARGAR INFORMACIÓN DEL BACKEND
+  // ================================================
 
+  useEffect(() => {
 
-          if (
-            !respuesta.ok ||
-            !resultado.correcto
-          ) {
+    let activo = true;
 
-            throw new Error(
-              resultado.mensaje ||
-              "No se pudo cargar la comparativa."
-            );
+    async function cargar() {
 
-          }
+      try {
 
-
-          setDatos(
-            resultado
+        const res =
+          await fetchProtegido(
+            "/api/recuperacion/comparativa-mes-anterior"
           );
 
-        } catch (errorCarga) {
+        const json =
+          await res.json();
 
-          console.error(
-            "❌ Error al cargar la comparativa de Recuperación:",
-            errorCarga
-          );
 
-          setError(
-            errorCarga.message ||
+        if (
+          !res.ok ||
+          !json.correcto
+        ) {
+
+          throw new Error(
+            json.mensaje ||
             "No se pudo cargar la comparativa."
           );
 
-        } finally {
+        }
 
-          setCargando(false);
+
+        if (activo) {
+
+          setDatos(json);
 
         }
 
-      },
-      []
-    );
+      } catch (e) {
+
+        if (activo) {
+
+          setError(
+            e.message ||
+            "Error al cargar las recuperaciones."
+          );
+
+        }
+
+      }
+
+    }
+
+    cargar();
+
+    return () => {
+
+      activo = false;
+
+    };
+
+  }, [intento]);
 
 
-  useEffect(
-    () => {
-
-      cargarComparativa();
-
-    },
-    [cargarComparativa]
-  );
-
-
-  if (cargando) {
-
-    return (
-      <section className="comparativa-rx-estado">
-        Cargando comparativa mensual…
-      </section>
-    );
-
-  }
-
+  // ================================================
+  // ESTADO DE ERROR
+  // ================================================
 
   if (error) {
 
     return (
-      <section className="comparativa-rx-estado comparativa-rx-error">
+
+      <section
+        className="comparativa-rx-estado comparativa-rx-error"
+        role="alert"
+      >
 
         <p>
           {error}
         </p>
 
         <button
-          type="button"
-          onClick={cargarComparativa}
+          onClick={() => {
+
+            setError("");
+
+            setIntento(
+              i => i + 1
+            );
+
+          }}
         >
           Reintentar
         </button>
 
       </section>
+
     );
 
   }
 
+
+  // ================================================
+  // ESTADO DE CARGA
+  // ================================================
 
   if (!datos) {
 
-    return null;
+    return (
+
+      <section className="comparativa-rx-estado">
+
+        Cargando recuperaciones…
+
+      </section>
+
+    );
 
   }
 
 
-  const diferencia =
+  // ================================================
+  // INFORMACIÓN GENERAL
+  // ================================================
+
+  const mes =
+    datos.mesActual.nombre;
+
+  const previo =
+    datos.mesAnterior.nombre;
+
+  const {
+    dia,
+    anio
+  } = datos.fechaCorte;
+
+
+  // ================================================
+  // TOTALES DEL CANAL RECUPERADOR
+  // ================================================
+
+  const a =
+    Number(datos.totalActual);
+
+  const b =
+    Number(datos.totalAnteriorMismoDia);
+
+  const d = a - b;
+
+
+  // ================================================
+  // RECUPERACIONES FUERA DE PLANTILLA
+  // ================================================
+
+  const fuera =
     Number(
-      datos.diferencia || 0
+      datos.fueraPlantilla?.actual ?? 0
+    );
+
+  const antes =
+    Number(
+      datos.fueraPlantilla?.anterior ?? 0
     );
 
 
-  const variacion =
-    datos.variacionPorcentaje == null
-      ? null
-      : Number(
-          datos.variacionPorcentaje
-        );
+  // ================================================
+  // INTEGRANTES Y CANALES
+  // ================================================
+
+  const integrantes =
+    datos.comparativaIntegrantes ?? [];
+
+  const canales =
+    datos.comparativaCanales ?? [];
 
 
-  const claseResultado =
-    diferencia > 0
-      ? "comparativa-rx-positivo"
-      : diferencia < 0
-        ? "comparativa-rx-negativo"
-        : "comparativa-rx-neutral";
+  // ================================================
+  // ENCABEZADO REUTILIZABLE DE TABLAS
+  // ================================================
+
+  function encabezado(titulo) {
+
+    return (
+
+      <thead>
+
+        <tr>
+
+          <th>
+            {titulo}
+          </th>
+
+          <th>
+            {mes}
+          </th>
+
+          <th>
+
+            {previo}
+
+            <small>
+              Al día {dia}
+            </small>
+
+          </th>
+
+          <th>
+            Diferencia
+          </th>
+
+          <th>
+            Variación
+          </th>
+
+        </tr>
+
+      </thead>
+
+    );
+
+  }
 
 
-  const formatearDiferencia =
-    (valor) => {
-
-      const numero =
-        Number(
-          valor || 0
-        );
-
-
-      return numero > 0
-        ? `+${numero}`
-        : `${numero}`;
-
-    };
-
-
-  const etiquetaCorte =
-    datos.fechaCorte
-      ? `${datos.fechaCorte.dia} de ${datos.mesActual.nombre} de ${datos.fechaCorte.anio}`
-      : "Sin fecha de corte";
-
+  // ================================================
+  // CONTENIDO PRINCIPAL
+  // ================================================
 
   return (
+
     <section className="comparativa-rx">
+
+
+      {/* ==========================================
+          ENCABEZADO GENERAL
+      ========================================== */}
 
       <div className="comparativa-rx-header">
 
         <div>
 
           <span>
-            CORTE AL {etiquetaCorte.toUpperCase()}
+
+            CORTE AL {dia} DE{" "}
+            {mes.toUpperCase()} DE {anio}
+
           </span>
 
           <h2>
-            RX vs mismo día del mes anterior
+            Canal Recuperador vs. mes anterior
           </h2>
 
           <p>
-            {datos.mesActual.nombre} contra {datos.mesAnterior.nombre},
-            considerando únicamente el avance hasta el día {datos.fechaCorte?.dia}.
+
+            {mes} contra {previo},
+            ambos hasta el día {dia}.
+
           </p>
 
         </div>
 
 
-        <div className={`comparativa-rx-balance ${claseResultado}`}>
+        <div
+          className={
+            "comparativa-rx-balance " +
+            clase(d)
+          }
+        >
 
           <strong>
-            {formatearDiferencia(
-              diferencia
-            )}
+            {signo(d)}
           </strong>
 
           <span>
-            {diferencia > 0
+
+            {d > 0
               ? "RX arriba"
-              : diferencia < 0
+              : d < 0
                 ? "RX abajo"
                 : "Mismo resultado"}
+
           </span>
 
         </div>
@@ -218,56 +408,61 @@ function ComparativaRecuperacionMesAnterior() {
       </div>
 
 
+      {/* ==========================================
+          INDICADORES PRINCIPALES
+      ========================================== */}
+
       <div className="comparativa-rx-kpis">
 
+
+        {/* MES ACTUAL */}
+
         <article>
 
           <span>
-            {datos.mesActual.nombre}
+            {mes}
           </span>
 
           <strong>
-            {Number(
-              datos.totalActual || 0
-            ).toLocaleString("es-MX")}
+            {numero(a)}
           </strong>
 
           <small>
-            RX actuales
+            RX del canal
           </small>
 
         </article>
 
 
+        {/* MES ANTERIOR */}
+
         <article>
 
           <span>
-            {datos.mesAnterior.nombre}
+            {previo}
           </span>
 
           <strong>
-            {Number(
-              datos.totalAnteriorMismoDia || 0
-            ).toLocaleString("es-MX")}
+            {numero(b)}
           </strong>
 
           <small>
-            RX al mismo día
+            Al día {dia}
           </small>
 
         </article>
 
 
-        <article className={claseResultado}>
+        {/* DIFERENCIA */}
+
+        <article className={clase(d)}>
 
           <span>
             Diferencia
           </span>
 
           <strong>
-            {formatearDiferencia(
-              diferencia
-            )}
+            {signo(d)}
           </strong>
 
           <small>
@@ -277,20 +472,16 @@ function ComparativaRecuperacionMesAnterior() {
         </article>
 
 
-        <article className={claseResultado}>
+        {/* VARIACIÓN */}
+
+        <article className={clase(d)}>
 
           <span>
             Variación
           </span>
 
           <strong>
-            {variacion == null
-              ? "—"
-              : `${
-                  variacion > 0
-                    ? "+"
-                    : ""
-                }${variacion.toFixed(1)}%`}
+            {porcentaje(a, b)}
           </strong>
 
           <small>
@@ -301,6 +492,10 @@ function ComparativaRecuperacionMesAnterior() {
 
       </div>
 
+
+      {/* ==========================================
+          COMPARATIVA POR INTEGRANTE
+      ========================================== */}
 
       <div className="comparativa-rx-bloque">
 
@@ -318,117 +513,159 @@ function ComparativaRecuperacionMesAnterior() {
 
           </div>
 
-
           <p>
-            Ordenada del mayor déficit a la mayor mejora.
+            Del mayor déficit a la mayor mejora.
           </p>
 
         </div>
 
 
-        <div className="comparativa-rx-tabla-contenedor comparativa-rx-tabla-integrantes-contenedor">
+        <div
+          className="comparativa-rx-tabla-contenedor comparativa-rx-tabla-integrantes-contenedor"
+        >
 
-          <table className="comparativa-rx-tabla comparativa-rx-tabla-integrantes">
+          <table
+            className="comparativa-rx-tabla comparativa-rx-tabla-integrantes"
+          >
 
-            <thead>
-
-              <tr>
-
-                <th>
-                  Integrante
-                </th>
-
-                <th>
-                  {datos.mesActual.nombre}
-                </th>
-
-                <th>
-
-                  {datos.mesAnterior.nombre}
-
-                  <small>
-                    Al día {datos.fechaCorte?.dia}
-                  </small>
-
-                </th>
-
-                <th>
-                  Diferencia
-                </th>
-
-                <th>
-                  Variación
-                </th>
-
-              </tr>
-
-            </thead>
+            {encabezado("Integrante")}
 
 
             <tbody>
 
-              {(datos.comparativaIntegrantes || []).map(
-                (integrante) => {
 
-                  const clase =
-                    integrante.diferencia > 0
-                      ? "comparativa-rx-positivo"
-                      : integrante.diferencia < 0
-                        ? "comparativa-rx-negativo"
-                        : "comparativa-rx-neutral";
+              {/* INTEGRANTES DE PLANTILLA */}
 
+              {integrantes.map(
+                r => (
 
-                  const variacionIntegrante =
-                    integrante.variacionPorcentaje == null
-                      ? null
-                      : Number(
-                          integrante.variacionPorcentaje
-                        );
+                  <Fila
+                    key={r.nombre}
+                    {...r}
+                  />
+
+                )
+              )}
 
 
-                  return (
+              {/* RECUPERACIONES FUERA DE PLANTILLA */}
 
-                    <tr key={integrante.nombre}>
+              {(
+                fuera > 0 ||
+                antes > 0
+              ) && (
 
-                      <td>
-                        {integrante.nombre}
-                      </td>
+                <Fila
+                  nombre="Fuera de la plantilla del equipo"
+                  actual={fuera}
+                  anterior={antes}
+                />
 
-                      <td>
-                        {integrante.actual}
-                      </td>
+              )}
 
-                      <td>
-                        {integrante.anterior}
-                      </td>
+            </tbody>
 
-                      <td className={clase}>
 
-                        {formatearDiferencia(
-                          integrante.diferencia
-                        )}
+            {/* TOTAL GENERAL DEL CANAL */}
 
-                      </td>
+            <tfoot>
 
-                      <td className={clase}>
+              <Fila
+                total
+                nombre="Total canal Recuperador"
+                actual={a}
+                anterior={b}
+              />
 
-                        {variacionIntegrante == null
-                          ? integrante.actual > 0
-                            ? "Nuevo"
-                            : "—"
-                          : `${
-                              variacionIntegrante > 0
-                                ? "+"
-                                : ""
-                            }${variacionIntegrante.toFixed(1)}%`}
+            </tfoot>
 
-                      </td>
+          </table>
 
-                    </tr>
+        </div>
 
-                  );
 
-                }
+        {/* ========================================
+            NOTA DINÁMICA DE CONCILIACIÓN
+        ======================================== */}
+
+        <p className="comparativa-rx-conciliacion">
+
+          <strong>
+            Nota.
+          </strong>{" "}
+
+          El total incluye todas las RX del canal
+          Recuperador, incluso las de quienes solo
+          tuvieron actividad en uno de los dos periodos.
+
+          {(
+            fuera > 0 ||
+            antes > 0
+          ) && (
+
+            <>
+
+              {" "}Las RX fuera de la plantilla actual
+              del equipo ya están incluidas en el total
+              {" "}({numero(fuera)} en {mes}
+              {" y "}
+              {numero(antes)} en {previo}).
+
+            </>
+
+          )}
+
+        </p>
+
+      </div>
+
+
+      {/* ==========================================
+          COMPARATIVA POR CANAL
+      ========================================== */}
+
+      <div className="comparativa-rx-bloque">
+
+        <div className="comparativa-rx-titulo-tabla">
+
+          <div>
+
+            <span>
+              RECUPERACIONES POR CANAL
+            </span>
+
+            <h3>
+              Comparativa vs. mes anterior
+            </h3>
+
+          </div>
+
+          <p>
+            Acumulado al día {dia}.
+          </p>
+
+        </div>
+
+
+        <div className="comparativa-rx-tabla-contenedor">
+
+          <table className="comparativa-rx-tabla">
+
+            {encabezado("Canal")}
+
+            <tbody>
+
+              {canales.map(
+                r => (
+
+                  <Fila
+                    key={r.canal}
+                    nombre={r.canal}
+                    actual={r.actual}
+                    anterior={r.anterior}
+                  />
+
+                )
               )}
 
             </tbody>
@@ -437,227 +674,25 @@ function ComparativaRecuperacionMesAnterior() {
 
         </div>
 
-
-        {(
-          Number(
-            datos.fueraPlantilla?.actual || 0
-          ) !== 0 ||
-          Number(
-            datos.fueraPlantilla?.anterior || 0
-          ) !== 0
-        ) && (
-
-          <p className="comparativa-rx-conciliacion">
-
-            Nota: el resultado general también incluye
-
-            {Number(
-              datos.fueraPlantilla?.actual || 0
-            ) > 0
-              ? ` ${datos.fueraPlantilla.actual} RX actuales`
-              : ""}
-
-            {Number(
-              datos.fueraPlantilla?.actual || 0
-            ) > 0 &&
-            Number(
-              datos.fueraPlantilla?.anterior || 0
-            ) > 0
-              ? " y"
-              : ""}
-
-            {Number(
-              datos.fueraPlantilla?.anterior || 0
-            ) > 0
-              ? ` ${datos.fueraPlantilla.anterior} RX del mes anterior`
-              : ""}
-
-            {" "}de personal que no aparece en la plantilla actual.
-
-          </p>
-
-        )}
-
       </div>
 
 
-      {/* =============================================
-    COMPARATIVA POR CANAL
-============================================= */}
+      {/* ==========================================
+          COMPARATIVA DIARIA Y ACUMULADA
+      ========================================== */}
 
-<div className="comparativa-rx-bloque">
-
-  <div className="comparativa-rx-titulo-tabla">
-
-    <div>
-
-      <span>
-        RECUPERACIONES POR CANAL
-      </span>
-
-      <h3>
-        Comparativa vs mes anterior
-      </h3>
-
-    </div>
-
-
-    <p>
-      Acumulado al día {datos.fechaCorte?.dia}.
-    </p>
-
-  </div>
-
-
-  <div className="comparativa-rx-tabla-contenedor">
-
-    <table className="comparativa-rx-tabla">
-
-      <thead>
-
-        <tr>
-
-          <th>
-            Canal
-          </th>
-
-          <th>
-            {datos.mesActual.nombre}
-          </th>
-
-          <th>
-
-            {datos.mesAnterior.nombre}
-
-            <small>
-              Al día {datos.fechaCorte?.dia}
-            </small>
-
-          </th>
-
-          <th>
-            Diferencia
-          </th>
-
-          <th>
-            Variación
-          </th>
-
-        </tr>
-
-      </thead>
-
-
-      <tbody>
-
-        {(datos.comparativaCanales || []).map(
-          (canal) => {
-
-            const clase =
-              canal.diferencia > 0
-                ? "comparativa-rx-positivo"
-                : canal.diferencia < 0
-                  ? "comparativa-rx-negativo"
-                  : "comparativa-rx-neutral";
-
-
-            const variacionCanal =
-              canal.variacionPorcentaje == null
-                ? null
-                : Number(
-                    canal.variacionPorcentaje
-                  );
-
-
-            return (
-
-              <tr key={canal.canal}>
-
-                <td>
-
-                  <strong>
-                    {canal.canal}
-                  </strong>
-
-                </td>
-
-
-                <td>
-
-                  {Number(
-                    canal.actual || 0
-                  ).toLocaleString(
-                    "es-MX"
-                  )}
-
-                </td>
-
-
-                <td>
-
-                  {Number(
-                    canal.anterior || 0
-                  ).toLocaleString(
-                    "es-MX"
-                  )}
-
-                </td>
-
-
-                <td className={clase}>
-
-                  {formatearDiferencia(
-                    canal.diferencia
-                  )}
-
-                </td>
-
-
-                <td className={clase}>
-
-                  {variacionCanal == null
-
-                    ? canal.actual > 0
-                      ? "Nuevo"
-                      : "—"
-
-                    : `${
-                        variacionCanal > 0
-                          ? "+"
-                          : ""
-                      }${variacionCanal.toFixed(
-                        1
-                      )}%`
-                  }
-
-                </td>
-
-              </tr>
-
-            );
-
-          }
-        )}
-
-      </tbody>
-
-    </table>
-
-  </div>
-
-</div>
-
-
-      <div className="comparativa-rx-titulo-tabla comparativa-rx-titulo-diario">
+      <div
+        className="comparativa-rx-titulo-tabla comparativa-rx-titulo-diario"
+      >
 
         <div>
 
           <span>
-            COMPORTAMIENTO POR FECHA
+            CANAL RECUPERADOR
           </span>
 
           <h3>
-            Avance diario acumulado
+            Comparativa diaria y acumulada
           </h3>
 
         </div>
@@ -678,11 +713,11 @@ function ComparativaRecuperacionMesAnterior() {
               </th>
 
               <th>
-                {datos.mesActual.nombre}
+                {mes}
               </th>
 
               <th>
-                {datos.mesAnterior.nombre}
+                {previo}
               </th>
 
               <th>
@@ -690,11 +725,11 @@ function ComparativaRecuperacionMesAnterior() {
               </th>
 
               <th>
-                Acum. {datos.mesActual.nombre}
+                Acum. {mes}
               </th>
 
               <th>
-                Acum. {datos.mesAnterior.nombre}
+                Acum. {previo}
               </th>
 
               <th>
@@ -708,77 +743,65 @@ function ComparativaRecuperacionMesAnterior() {
 
           <tbody>
 
-            {(datos.detalle || []).map(
-              (fila) => {
+            {(datos.detalle ?? []).map(
+              r => (
 
-                const claseDia =
-                  fila.diferenciaDia > 0
-                    ? "comparativa-rx-positivo"
-                    : fila.diferenciaDia < 0
-                      ? "comparativa-rx-negativo"
-                      : "comparativa-rx-neutral";
+                <tr
+                  key={r.dia}
+                  className={
+                    r.dia === dia
+                      ? "comparativa-rx-fila-corte"
+                      : ""
+                  }
+                >
 
+                  <td>
+                    {r.dia}
+                  </td>
 
-                const claseAcumulada =
-                  fila.diferenciaAcumulada > 0
-                    ? "comparativa-rx-positivo"
-                    : fila.diferenciaAcumulada < 0
-                      ? "comparativa-rx-negativo"
-                      : "comparativa-rx-neutral";
+                  <td>
+                    {numero(r.actual)}
+                  </td>
 
+                  <td>
+                    {numero(r.anterior)}
+                  </td>
 
-                return (
-
-                  <tr
-                    key={fila.dia}
+                  <td
                     className={
-                      fila.dia === datos.fechaCorte?.dia
-                        ? "comparativa-rx-fila-corte"
-                        : ""
+                      clase(r.diferenciaDia)
                     }
                   >
 
-                    <td>
-                      {fila.dia}
-                    </td>
+                    {signo(r.diferenciaDia)}
 
-                    <td>
-                      {fila.actual}
-                    </td>
+                  </td>
 
-                    <td>
-                      {fila.anterior}
-                    </td>
+                  <td>
+                    {numero(r.acumuladoActual)}
+                  </td>
 
-                    <td className={claseDia}>
+                  <td>
+                    {numero(r.acumuladoAnterior)}
+                  </td>
 
-                      {formatearDiferencia(
-                        fila.diferenciaDia
-                      )}
+                  <td
+                    className={
+                      clase(
+                        r.diferenciaAcumulada
+                      )
+                    }
+                  >
 
-                    </td>
+                    {signo(
+                      r.diferenciaAcumulada
+                    )}
 
-                    <td>
-                      {fila.acumuladoActual}
-                    </td>
+                  </td>
 
-                    <td>
-                      {fila.acumuladoAnterior}
-                    </td>
+                </tr>
 
-                    <td className={claseAcumulada}>
-
-                      {formatearDiferencia(
-                        fila.diferenciaAcumulada
-                      )}
-
-                    </td>
-
-                  </tr>
-
-                );
-
-              }
+              )
             )}
 
           </tbody>
@@ -788,9 +811,7 @@ function ComparativaRecuperacionMesAnterior() {
       </div>
 
     </section>
+
   );
 
 }
-
-
-export default ComparativaRecuperacionMesAnterior;
