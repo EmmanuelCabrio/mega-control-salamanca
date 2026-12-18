@@ -2567,126 +2567,15 @@ function leerVentaVsMesAnterior() {
       );
     }
 
-    // ==================================================
-    // CONVERTIR LAS DOS HOJAS A MATRICES
-    // ==================================================
+        // ================================================
+    // CAMPOS NECESARIOS PARA LA COMPARATIVA
+    // ================================================
 
-    const convertirHoja = (
-      hoja
-    ) =>
-      XLSX.utils.sheet_to_json(
-        hoja,
-        {
-          header: 1,
-          defval: "",
-          raw: true,
-        }
-      );
-
-    const datosActuales =
-      convertirHoja(
-        hojaActual.hoja
-      );
-
-    const datosAnteriores =
-      convertirHoja(
-        hojaAnterior.hoja
-      );
-
-    // ==================================================
-    // LOCALIZAR ENCABEZADOS AUTOMÁTICAMENTE
-    // ==================================================
-
-    const localizarColumnas = (
-      datos,
-      nombreHoja
-    ) => {
-      const limiteBusqueda =
-        Math.min(
-          datos.length,
-          25
-        );
-
-      for (
-        let filaIndex = 0;
-        filaIndex <
-        limiteBusqueda;
-        filaIndex++
-      ) {
-        const encabezados =
-          (
-            datos[
-              filaIndex
-            ] || []
-          ).map(
-            normalizarEncabezado
-          );
-
-        const buscarIndice = (
-          opciones
-        ) =>
-          encabezados.findIndex(
-            (encabezado) =>
-              opciones.includes(
-                encabezado
-              )
-          );
-
-        // En estas bases NEGOCIO equivale al servicio.
-        const indiceServicio =
-          buscarIndice([
-            "SERVICIO",
-            "NEGOCIO",
-            "TIPO SERVICIO",
-          ]);
-
-        const indiceCanal =
-          buscarIndice([
-            "CANAL",
-            "CANAL VENTA",
-            "TIPO CANAL",
-          ]);
-
-        const indiceFecha =
-          buscarIndice([
-            "FECHA VENTA",
-            "FECHA DE VENTA",
-            "FECHA",
-          ]);
-
-        if (
-          indiceServicio >= 0 &&
-          indiceCanal >= 0 &&
-          indiceFecha >= 0
-        ) {
-          return {
-            filaEncabezados:
-              filaIndex,
-
-            indiceServicio,
-            indiceCanal,
-            indiceFecha,
-          };
-        }
-      }
-
-      throw new Error(
-        `No se localizaron las columnas SERVICIO/NEGOCIO, CANAL y FECHA VENTA en "${nombreHoja}"`
-      );
-    };
-
-    const columnasActuales =
-      localizarColumnas(
-        datosActuales,
-        hojaActual.nombre
-      );
-
-    const columnasAnteriores =
-      localizarColumnas(
-        datosAnteriores,
-        hojaAnterior.nombre
-      );
-
+    const campos = [
+      "negocio",
+      "canal",
+      "fecha",
+    ];
     // ==================================================
     // CONVERTIR FECHAS DE EXCEL, DATE O TEXTO
     // ==================================================
@@ -2794,49 +2683,30 @@ function leerVentaVsMesAnterior() {
       return null;
     };
 
-    // ==================================================
-    // EXTRAER REGISTROS VÁLIDOS
-    // ==================================================
+       // ================================================
+    // EXTRAER VENTAS POR ENCABEZADOS
+    // ================================================
 
-    const extraerVentas = (
-      datos,
-      columnas
-    ) => {
+    const extraerVentas = hoja => {
+
+      const filas = leerAcumulado(
+        hoja.hoja,
+        hoja.nombre,
+        campos
+      );
+
       const ventas = [];
 
-      for (
-        let i =
-          columnas.filaEncabezados +
-          1;
-        i < datos.length;
-        i++
-      ) {
-        const fila =
-          datos[i] || [];
+      for (const fila of filas) {
 
         const servicio =
-          limpiarTexto(
-            fila[
-              columnas
-                .indiceServicio
-            ]
-          );
+          limpiarTexto(fila.negocio);
 
         const canal =
-          limpiarTexto(
-            fila[
-              columnas
-                .indiceCanal
-            ]
-          );
+          limpiarTexto(fila.canal);
 
         const fecha =
-          convertirFecha(
-            fila[
-              columnas
-                .indiceFecha
-            ]
-          );
+          convertirFecha(fila.fecha);
 
         if (
           !servicio ||
@@ -2847,12 +2717,8 @@ function leerVentaVsMesAnterior() {
         }
 
         if (
-          servicio ===
-            "SERVICIO" ||
-          servicio ===
-            "NEGOCIO" ||
-          canal ===
-            "CANAL"
+          ["SERVICIO", "NEGOCIO"].includes(servicio) ||
+          canal === "CANAL"
         ) {
           continue;
         }
@@ -2862,123 +2728,114 @@ function leerVentaVsMesAnterior() {
           canal,
           fecha,
         });
+
       }
 
       return ventas;
+
     };
 
-    const ventasActuales =
-      extraerVentas(
-        datosActuales,
-        columnasActuales
-      );
 
-    const ventasAnteriores =
-      extraerVentas(
-        datosAnteriores,
-        columnasAnteriores
-      );
+    // ================================================
+    // OBTENER VENTAS DE AMBOS MESES
+    // ================================================
 
-    if (
-      ventasActuales.length ===
-      0
-    ) {
+    const actuales =
+      extraerVentas(hojaActual);
+
+    const anteriores =
+      extraerVentas(hojaAnterior);
+
+    if (!actuales.length) {
+
       throw new Error(
-        `La hoja "${hojaActual.nombre}" no contiene ventas válidas`
+        "No hay ventas válidas en " +
+        hojaActual.nombre
       );
+
     }
 
-    // ==================================================
-    // DETERMINAR EL CORTE DEL MES ACTUAL
-    // ==================================================
 
-    const ultimaFechaActual =
-      ventasActuales.reduce(
-        (
-          fechaMayor,
-          venta
-        ) =>
-          !fechaMayor ||
-          venta.fecha >
-            fechaMayor
-            ? venta.fecha
-            : fechaMayor,
-        null
-      );
+    // ================================================
+    // FECHA DE CORTE REAL
+    // ================================================
+
+    const corte = actuales.reduce(
+      (max, v) =>
+        v.fecha > max
+          ? v.fecha
+          : max,
+      actuales[0].fecha
+    );
 
     const diaCorte =
-      ultimaFechaActual.getDate();
+      corte.getDate();
 
-    /*
-      Ejemplo:
 
-      Si la última venta actual es del día 15,
-      comparamos contra las ventas del mes
-      anterior acumuladas únicamente hasta
-      el día 15.
-    */
+    // ================================================
+    // DETERMINAR MES ANTERIOR
+    // ================================================
+
+    const anterior = new Date(
+      corte.getFullYear(),
+      corte.getMonth() - 1,
+      1
+    );
+
+
+    // ================================================
+    // FILTRAR POR AÑO, MES Y DÍA DE CORTE
+    // ================================================
+
+    const alCorte = mes => ({ fecha }) =>
+
+      fecha.getFullYear() ===
+        mes.getFullYear() &&
+
+      fecha.getMonth() ===
+        mes.getMonth() &&
+
+      fecha.getDate() <= diaCorte;
+
 
     const ventasActualesAlCorte =
-      ventasActuales.filter(
-        (venta) =>
-          venta.fecha.getDate() <=
-          diaCorte
+      actuales.filter(
+        alCorte(corte)
       );
 
     const ventasAnterioresAlCorte =
-      ventasAnteriores.filter(
-        (venta) =>
-          venta.fecha.getDate() <=
-          diaCorte
+      anteriores.filter(
+        alCorte(anterior)
       );
 
-    // ==================================================
-    // NOMBRES DE LOS MESES
-    // El frontend espera primero anterior y luego actual.
-    // ==================================================
 
-    const formatearMes = (
-      fecha
-    ) => {
+    // ================================================
+    // NOMBRES DE LOS MESES
+    // ================================================
+
+    const formatearMes = fecha => {
+
       const texto =
-        new Intl.DateTimeFormat(
+        fecha.toLocaleDateString(
           "es-MX",
           {
             month: "long",
             year: "numeric",
           }
-        ).format(fecha);
+        );
 
-      return texto
-        .charAt(0)
-        .toUpperCase() +
-        texto.slice(1);
+      return (
+        texto.charAt(0).toUpperCase() +
+        texto.slice(1)
+      );
+
     };
 
-    const fechaMesActual =
-      ultimaFechaActual;
-
-    const fechaReferenciaAnterior =
-      ventasAnteriores.length > 0
-        ? ventasAnteriores[0]
-            .fecha
-        : new Date(
-            fechaMesActual.getFullYear(),
-            fechaMesActual.getMonth() -
-              1,
-            1
-          );
-
     const mesAnterior =
-      formatearMes(
-        fechaReferenciaAnterior
-      );
+      formatearMes(anterior);
 
     const mesActual =
-      formatearMes(
-        fechaMesActual
-      );
-
+      formatearMes(corte);
     // ==================================================
     // AGRUPAR POR SERVICIO + CANAL + MES
     // ==================================================
